@@ -1,0 +1,1445 @@
+<!DOCTYPE html>
+<html lang="bn" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="ব্যক্তিগত ব্লগ ওয়েবসাইট - শিক্ষা, অভিজ্ঞতা ও চিন্তার আলো">
+<title id="page-title">আমার ব্লগ</title>
+
+<!-- Google Fonts -->
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@300;400;500;600;700&family=Tiro+Bangla:ital@0;1&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+<!-- Firebase SDK v9 compat -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage-compat.js"></script>
+
+<style>
+/* ===== CSS VARIABLES ===== */
+:root {
+  --primary: #1a6b3c;
+  --primary-light: #2d9657;
+  --primary-dark: #0f4526;
+  --accent: #f5a623;
+  --accent2: #e84393;
+  --bg: #f0f4f0;
+  --bg2: #e4ede4;
+  --card-bg: rgba(255,255,255,0.88);
+  --card-border: rgba(26,107,60,0.13);
+  --text: #1a2e1a;
+  --text-muted: #4a6a4a;
+  --text-light: #7a9a7a;
+  --shadow: 0 4px 32px rgba(26,107,60,0.10);
+  --shadow-hover: 0 8px 48px rgba(26,107,60,0.18);
+  --radius: 18px;
+  --transition: 0.3s cubic-bezier(.4,0,.2,1);
+  --nav-bg: rgba(255,255,255,0.92);
+  --feed-height: 640px;
+}
+[data-theme="dark"] {
+  --bg: #0d1f0d; --bg2: #162016;
+  --card-bg: rgba(22,32,22,0.92);
+  --card-border: rgba(45,150,87,0.18);
+  --text: #e8f5e8; --text-muted: #a8c8a8; --text-light: #7a9a7a;
+  --shadow: 0 4px 32px rgba(0,0,0,0.4);
+  --shadow-hover: 0 8px 48px rgba(45,150,87,0.25);
+  --nav-bg: rgba(13,31,13,0.95);
+}
+
+/* ===== RESET ===== */
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: 'Hind Siliguri', sans-serif;
+  background: var(--bg); color: var(--text);
+  min-height: 100vh; overflow-x: hidden;
+  transition: background var(--transition), color var(--transition);
+}
+body::before {
+  content:''; position:fixed; inset:0; pointer-events:none; z-index:0;
+  background:
+    radial-gradient(ellipse 60% 50% at 10% 20%, rgba(26,107,60,0.12) 0%, transparent 70%),
+    radial-gradient(ellipse 50% 60% at 90% 80%, rgba(45,150,87,0.10) 0%, transparent 70%),
+    radial-gradient(ellipse 40% 40% at 50% 50%, rgba(245,166,35,0.05) 0%, transparent 70%);
+}
+body > * { position:relative; z-index:1; }
+
+/* ===== LOADING ===== */
+#loading-screen {
+  position:fixed; inset:0; z-index:9999;
+  background:var(--primary-dark);
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:20px;
+  transition: opacity 0.6s, visibility 0.6s;
+}
+#loading-screen.hidden { opacity:0; visibility:hidden; pointer-events:none; }
+.loader-ring {
+  width:60px; height:60px;
+  border:4px solid rgba(255,255,255,0.2);
+  border-top-color:var(--accent); border-radius:50%;
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin { to { transform:rotate(360deg); } }
+.loader-text { color:white; font-size:1.1rem; opacity:0.8; }
+
+/* Firebase status badge */
+#fb-status {
+  position:fixed; bottom:16px; left:16px; z-index:500;
+  display:flex; align-items:center; gap:7px;
+  background:var(--card-bg); border:1px solid var(--card-border);
+  border-radius:30px; padding:7px 14px;
+  font-size:0.78rem; color:var(--text-muted);
+  box-shadow:var(--shadow); backdrop-filter:blur(10px);
+  transition:all var(--transition);
+}
+#fb-dot {
+  width:9px; height:9px; border-radius:50%;
+  background:#ccc; transition:background 0.3s;
+  flex-shrink:0;
+}
+#fb-dot.connected { background:#2d9657; box-shadow:0 0 6px #2d9657; }
+#fb-dot.error { background:#e53e3e; }
+#fb-dot.loading { background:var(--accent); animation: pulse 1s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+/* ===== NAVBAR ===== */
+#navbar {
+  position:sticky; top:0; z-index:100;
+  background:var(--nav-bg); backdrop-filter:blur(18px);
+  border-bottom:1px solid var(--card-border);
+  padding:0 24px; display:flex; align-items:center; justify-content:space-between;
+  height:64px; box-shadow:0 2px 20px rgba(26,107,60,0.08);
+  transition:all var(--transition);
+}
+.nav-brand { font-family:'Tiro Bangla',serif; font-size:1.4rem; font-weight:700; color:var(--primary); text-decoration:none; }
+.nav-links { display:flex; align-items:center; gap:6px; }
+.nav-links a { padding:7px 14px; border-radius:8px; color:var(--text-muted); font-size:0.88rem; font-weight:500; text-decoration:none; transition:all var(--transition); }
+.nav-links a:hover { color:var(--primary); background:rgba(26,107,60,0.08); }
+.nav-right { display:flex; align-items:center; gap:10px; }
+.theme-btn { width:38px; height:38px; border-radius:10px; border:1.5px solid var(--card-border); background:var(--card-bg); color:var(--text); cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:1rem; transition:all var(--transition); }
+.theme-btn:hover { background:var(--primary); color:white; border-color:var(--primary); }
+.hamburger { display:none; flex-direction:column; gap:5px; cursor:pointer; padding:5px; background:none; border:none; }
+.hamburger span { width:24px; height:2px; background:var(--text); border-radius:2px; transition:all var(--transition); }
+
+/* ===== CONTAINERS ===== */
+.container { max-width:1100px; margin:0 auto; padding:0 20px; }
+section { padding:48px 0; }
+.section-title { font-family:'Tiro Bangla',serif; font-size:1.6rem; font-weight:700; color:var(--primary); margin-bottom:28px; display:flex; align-items:center; gap:12px; }
+.section-title::after { content:''; flex:1; height:2px; background:linear-gradient(90deg,var(--primary-light),transparent); border-radius:2px; }
+.glass-card { background:var(--card-bg); border:1px solid var(--card-border); border-radius:var(--radius); box-shadow:var(--shadow); backdrop-filter:blur(12px); transition:all var(--transition); }
+.glass-card:hover { box-shadow:var(--shadow-hover); transform:translateY(-2px); }
+
+/* ===== HERO ===== */
+#hero { padding:60px 0 40px; }
+.hero-inner { display:grid; grid-template-columns:220px 1fr; gap:40px; align-items:center; }
+.hero-avatar-wrap { display:flex; flex-direction:column; align-items:center; gap:18px; }
+.hero-avatar { width:200px; height:200px; border-radius:50%; object-fit:cover; border:4px solid var(--primary); box-shadow:0 0 0 8px rgba(26,107,60,0.12),var(--shadow); transition:all var(--transition); }
+.hero-avatar:hover { transform:scale(1.04); box-shadow:0 0 0 12px rgba(26,107,60,0.15),var(--shadow-hover); }
+.hero-name { font-family:'Tiro Bangla',serif; font-size:2.2rem; font-weight:700; color:var(--primary); line-height:1.2; margin-bottom:8px; }
+.hero-tagline { font-size:1rem; color:var(--text-muted); margin-bottom:20px; line-height:1.7; }
+.hero-about { background:var(--card-bg); border:1px solid var(--card-border); border-radius:var(--radius); padding:28px; box-shadow:var(--shadow); }
+.hero-about p { font-size:1rem; line-height:1.9; color:var(--text-muted); }
+.action-buttons { display:flex; gap:14px; flex-wrap:wrap; margin-top:28px; }
+.action-btn { display:inline-flex; align-items:center; gap:9px; padding:13px 26px; border-radius:12px; font-family:'Hind Siliguri',sans-serif; font-size:0.97rem; font-weight:600; text-decoration:none; cursor:pointer; border:none; transition:all var(--transition); position:relative; overflow:hidden; }
+.action-btn::before { content:''; position:absolute; inset:0; background:rgba(255,255,255,0.15); transform:translateX(-100%); transition:transform 0.4s ease; }
+.action-btn:hover::before { transform:translateX(0); }
+.btn-primary { background:linear-gradient(135deg,var(--primary),var(--primary-light)); color:white; box-shadow:0 4px 20px rgba(26,107,60,0.35); }
+.btn-primary:hover { transform:translateY(-2px); box-shadow:0 8px 30px rgba(26,107,60,0.45); }
+.btn-accent { background:linear-gradient(135deg,var(--accent),#e8940f); color:white; box-shadow:0 4px 20px rgba(245,166,35,0.35); }
+.btn-accent:hover { transform:translateY(-2px); box-shadow:0 8px 30px rgba(245,166,35,0.45); }
+
+/* ===== INFO GRID ===== */
+.info-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:24px; }
+.edu-card,.work-card,.exp-card,.skills-card { padding:28px; }
+.edu-item { margin-bottom:18px; padding-bottom:18px; border-bottom:1px solid var(--card-border); }
+.edu-item:last-child { border-bottom:none; margin-bottom:0; padding-bottom:0; }
+.edu-degree { font-weight:700; font-size:1rem; color:var(--primary); margin-bottom:4px; }
+.edu-institute { font-size:0.9rem; color:var(--text-muted); }
+.edu-year { font-size:0.82rem; color:var(--text-light); margin-top:3px; }
+.work-header { display:flex; align-items:flex-start; gap:14px; margin-bottom:18px; }
+.work-icon { width:48px; height:48px; border-radius:12px; background:linear-gradient(135deg,var(--primary),var(--primary-light)); display:flex; align-items:center; justify-content:center; color:white; font-size:1.2rem; flex-shrink:0; }
+.work-title { font-weight:700; font-size:1.1rem; color:var(--primary); }
+.work-position { font-size:0.9rem; color:var(--accent); font-weight:600; }
+.work-detail { display:flex; align-items:center; gap:8px; font-size:0.88rem; color:var(--text-muted); margin-bottom:7px; }
+.work-detail i { color:var(--primary); width:16px; }
+.exp-item { display:flex; gap:16px; margin-bottom:18px; padding-bottom:18px; border-bottom:1px solid var(--card-border); }
+.exp-item:last-child { border-bottom:none; margin-bottom:0; padding-bottom:0; }
+.exp-dot { width:40px; height:40px; border-radius:50%; background:linear-gradient(135deg,var(--primary-light),var(--primary)); display:flex; align-items:center; justify-content:center; color:white; font-size:0.75rem; font-weight:700; flex-shrink:0; margin-top:2px; }
+.exp-org { font-weight:700; color:var(--text); margin-bottom:3px; }
+.exp-pos { font-size:0.88rem; color:var(--accent); font-weight:600; }
+.exp-info { font-size:0.82rem; color:var(--text-light); margin-top:3px; }
+.skill-item { margin-bottom:14px; }
+.skill-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+.skill-name { font-weight:600; font-size:0.92rem; }
+.skill-year { font-size:0.8rem; color:var(--text-light); }
+.skill-bar { height:8px; background:var(--bg2); border-radius:8px; overflow:hidden; }
+.skill-fill { height:100%; background:linear-gradient(90deg,var(--primary),var(--primary-light)); border-radius:8px; width:0; transition:width 1.2s cubic-bezier(.4,0,.2,1); }
+
+/* ===== NEWSFEED ===== */
+#newsfeed { padding-bottom:60px; }
+.feed-container { display:grid; grid-template-columns:1fr 320px; gap:28px; }
+.feed-search-wrap { position:relative; margin-bottom:20px; }
+.feed-search { width:100%; padding:12px 46px 12px 18px; border-radius:12px; border:1.5px solid var(--card-border); background:var(--card-bg); color:var(--text); font-family:'Hind Siliguri',sans-serif; font-size:0.93rem; outline:none; transition:all var(--transition); }
+.feed-search:focus { border-color:var(--primary); box-shadow:0 0 0 3px rgba(26,107,60,0.1); }
+.feed-search-icon { position:absolute; right:16px; top:50%; transform:translateY(-50%); color:var(--text-light); }
+.feed-scroll { height:var(--feed-height); overflow-y:auto; padding-right:6px; scrollbar-width:thin; scrollbar-color:var(--primary-light) var(--bg2); }
+.feed-scroll::-webkit-scrollbar { width:5px; }
+.feed-scroll::-webkit-scrollbar-track { background:var(--bg2); border-radius:8px; }
+.feed-scroll::-webkit-scrollbar-thumb { background:var(--primary-light); border-radius:8px; }
+
+/* Post Card */
+.post-card { background:var(--card-bg); border:1px solid var(--card-border); border-radius:var(--radius); margin-bottom:20px; overflow:hidden; box-shadow:var(--shadow); transition:all var(--transition); animation:fadeSlide 0.5s ease; }
+@keyframes fadeSlide { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+.post-card:hover { box-shadow:var(--shadow-hover); }
+.post-header { display:flex; align-items:center; gap:12px; padding:16px 18px 12px; }
+.post-avatar { width:44px; height:44px; border-radius:50%; background:linear-gradient(135deg,var(--primary),var(--primary-light)); display:flex; align-items:center; justify-content:center; color:white; font-size:1.1rem; flex-shrink:0; }
+.post-meta { flex:1; }
+.post-author { font-weight:700; font-size:0.95rem; color:var(--text); }
+.post-date { font-size:0.78rem; color:var(--text-light); }
+.post-body { padding:0 18px 16px; }
+.post-text { font-size:0.93rem; line-height:1.75; color:var(--text-muted); white-space:pre-wrap; }
+.post-img { width:100%; max-height:360px; object-fit:cover; display:block; border-radius:10px; margin:10px 0; cursor:pointer; }
+.yt-thumb-wrap { position:relative; border-radius:10px; overflow:hidden; cursor:pointer; margin:10px 0; }
+.yt-thumb { width:100%; display:block; border-radius:10px; }
+.yt-play-btn { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,0.35); transition:background var(--transition); }
+.yt-thumb-wrap:hover .yt-play-btn { background:rgba(0,0,0,0.5); }
+.yt-play-btn i { font-size:3rem; color:white; }
+.post-actions { display:flex; gap:4px; padding:4px 14px 14px; border-top:1px solid var(--card-border); margin-top:8px; }
+.post-action-btn { display:flex; align-items:center; gap:6px; padding:7px 14px; border-radius:8px; border:none; background:none; cursor:pointer; color:var(--text-muted); font-family:'Hind Siliguri',sans-serif; font-size:0.85rem; transition:all var(--transition); }
+.post-action-btn:hover { background:rgba(26,107,60,0.08); color:var(--primary); }
+.post-action-btn.liked { color:var(--accent2); }
+.comment-section { padding:0 18px 16px; display:none; }
+.comment-section.open { display:block; }
+.comment-inputs { display:flex; flex-direction:column; gap:7px; margin-bottom:10px; }
+.comment-inputs input, .comment-inputs textarea { width:100%; padding:9px 14px; border-radius:9px; border:1.5px solid var(--card-border); background:var(--bg); color:var(--text); font-family:'Hind Siliguri',sans-serif; font-size:0.85rem; outline:none; resize:vertical; transition:border var(--transition); }
+.comment-inputs input:focus, .comment-inputs textarea:focus { border-color:var(--primary); }
+.comment-submit-btn { padding:9px 16px; border-radius:9px; background:var(--primary); color:white; border:none; cursor:pointer; font-size:0.85rem; font-family:'Hind Siliguri',sans-serif; transition:all var(--transition); }
+.comment-submit-btn:hover { background:var(--primary-dark); }
+.comment-item { padding:8px 12px; border-radius:9px; background:var(--bg2); margin-bottom:8px; }
+.comment-name { font-weight:700; font-size:0.82rem; color:var(--primary); }
+.comment-text { font-size:0.85rem; color:var(--text-muted); }
+
+/* Uploading indicator */
+.upload-progress {
+  display:none; align-items:center; gap:10px;
+  padding:10px 14px; background:var(--bg2);
+  border-radius:10px; margin-top:8px; font-size:0.85rem; color:var(--text-muted);
+}
+.upload-progress.show { display:flex; }
+.upload-bar-wrap { flex:1; height:6px; background:var(--card-border); border-radius:6px; overflow:hidden; }
+.upload-bar { height:100%; background:var(--primary); border-radius:6px; width:0; transition:width 0.2s; }
+
+/* ===== SIDEBAR ===== */
+.social-card,.counter-card { padding:24px; }
+.social-title { font-weight:700; font-size:1rem; color:var(--primary); margin-bottom:18px; }
+.social-links { display:flex; flex-direction:column; gap:10px; }
+.social-link { display:flex; align-items:center; gap:12px; padding:10px 14px; border-radius:10px; background:var(--bg2); color:var(--text-muted); text-decoration:none; font-size:0.88rem; transition:all var(--transition); }
+.social-link:hover { background:var(--primary); color:white; transform:translateX(4px); }
+.social-link i { width:18px; font-size:1rem; }
+.counter-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.counter-item { text-align:center; padding:16px 10px; border-radius:12px; background:var(--bg2); }
+.counter-num { font-size:1.6rem; font-weight:700; color:var(--primary); font-family:'Tiro Bangla',serif; }
+.counter-label { font-size:0.78rem; color:var(--text-light); margin-top:2px; }
+
+/* ===== FOOTER ===== */
+footer { background:var(--primary-dark); color:rgba(255,255,255,0.7); text-align:center; padding:28px 20px; font-size:0.85rem; }
+footer a { color:var(--accent); text-decoration:none; }
+#admin-trigger { display:block; text-align:center; background:transparent; border:none; padding:10px 20px; cursor:pointer; color:rgba(255,255,255,0.2); font-size:0.72rem; letter-spacing:.05em; font-family:'Hind Siliguri',sans-serif; transition:color 0.3s; }
+#admin-trigger:hover { color:rgba(255,255,255,0.5); }
+
+/* ===== ADMIN OVERLAY ===== */
+#admin-overlay { position:fixed; inset:0; z-index:1000; background:rgba(0,0,0,0.5); display:none; align-items:flex-start; justify-content:flex-end; }
+#admin-overlay.open { display:flex; }
+#admin-panel { width:480px; max-width:100%; height:100vh; background:var(--bg); display:flex; flex-direction:column; box-shadow:-8px 0 48px rgba(0,0,0,0.3); transform:translateX(100%); transition:transform 0.4s cubic-bezier(.4,0,.2,1); overflow:hidden; }
+#admin-overlay.open #admin-panel { transform:translateX(0); }
+.admin-header { background:linear-gradient(135deg,var(--primary-dark),var(--primary)); padding:20px 24px; display:flex; align-items:center; justify-content:space-between; flex-shrink:0; }
+.admin-title { color:white; font-size:1.1rem; font-weight:700; }
+.admin-close { width:36px; height:36px; border-radius:8px; background:rgba(255,255,255,0.15); border:none; color:white; cursor:pointer; font-size:1rem; display:flex; align-items:center; justify-content:center; transition:background var(--transition); }
+.admin-close:hover { background:rgba(255,255,255,0.3); }
+
+/* Firebase connect badge in admin */
+.fb-badge { display:inline-flex; align-items:center; gap:6px; padding:5px 12px; border-radius:20px; font-size:0.78rem; font-weight:600; }
+.fb-badge.ok { background:rgba(45,150,87,0.15); color:var(--primary); }
+.fb-badge.err { background:rgba(229,62,62,0.12); color:#e53e3e; }
+
+/* Login */
+#admin-login { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:40px; }
+.admin-login-icon { font-size:3rem; color:var(--primary); margin-bottom:20px; }
+.admin-login-title { font-size:1.2rem; font-weight:700; color:var(--text); margin-bottom:24px; }
+.admin-login-form { width:100%; display:flex; flex-direction:column; gap:14px; }
+.admin-login-form input { width:100%; padding:12px 16px; border-radius:10px; border:1.5px solid var(--card-border); background:var(--card-bg); color:var(--text); font-family:'Hind Siliguri',sans-serif; font-size:0.95rem; outline:none; transition:border var(--transition); }
+.admin-login-form input:focus { border-color:var(--primary); }
+.admin-login-btn { padding:13px; border-radius:10px; background:linear-gradient(135deg,var(--primary),var(--primary-light)); color:white; border:none; cursor:pointer; font-size:1rem; font-weight:700; font-family:'Hind Siliguri',sans-serif; transition:all var(--transition); }
+.admin-login-btn:hover { opacity:0.9; transform:translateY(-1px); }
+
+/* Admin Tabs */
+#admin-content { flex:1; display:flex; flex-direction:column; overflow:hidden; }
+.admin-tabs { display:flex; overflow-x:auto; gap:4px; padding:12px 14px; border-bottom:1px solid var(--card-border); flex-shrink:0; scrollbar-width:none; }
+.admin-tabs::-webkit-scrollbar { display:none; }
+.admin-tab { padding:7px 14px; border-radius:8px; border:none; background:var(--bg2); color:var(--text-muted); cursor:pointer; white-space:nowrap; font-family:'Hind Siliguri',sans-serif; font-size:0.82rem; transition:all var(--transition); }
+.admin-tab.active { background:var(--primary); color:white; }
+.admin-tab-content { flex:1; overflow-y:auto; padding:20px; }
+.admin-section { display:none; }
+.admin-section.active { display:block; }
+.admin-field { margin-bottom:16px; }
+.admin-label { display:block; font-size:0.83rem; font-weight:600; color:var(--text-muted); margin-bottom:6px; }
+.admin-input,.admin-textarea { width:100%; padding:10px 14px; border-radius:9px; border:1.5px solid var(--card-border); background:var(--card-bg); color:var(--text); font-family:'Hind Siliguri',sans-serif; font-size:0.9rem; outline:none; transition:border var(--transition); }
+.admin-textarea { resize:vertical; min-height:90px; }
+.admin-input:focus,.admin-textarea:focus { border-color:var(--primary); }
+.admin-btn { display:inline-flex; align-items:center; gap:7px; padding:10px 20px; border-radius:9px; border:none; cursor:pointer; font-family:'Hind Siliguri',sans-serif; font-size:0.88rem; font-weight:600; transition:all var(--transition); }
+.admin-btn-primary { background:var(--primary); color:white; }
+.admin-btn-primary:hover { background:var(--primary-dark); }
+.admin-btn-accent { background:var(--accent); color:white; }
+.admin-btn-danger { background:#e53e3e; color:white; }
+.admin-btn-danger:hover { background:#c53030; }
+.admin-btn-sm { padding:6px 12px; font-size:0.78rem; }
+.admin-separator { border:none; border-top:1px solid var(--card-border); margin:18px 0; }
+.admin-item-row { display:flex; align-items:flex-start; gap:10px; padding:12px; border-radius:10px; background:var(--bg2); margin-bottom:10px; }
+.admin-item-content { flex:1; font-size:0.85rem; }
+.admin-item-title { font-weight:700; color:var(--text); }
+.admin-item-sub { color:var(--text-muted); font-size:0.8rem; }
+.img-preview { width:100%; max-height:160px; object-fit:cover; border-radius:10px; margin-top:8px; display:none; }
+
+/* ===== TOAST ===== */
+#toast-container { position:fixed; top:20px; right:20px; z-index:9998; display:flex; flex-direction:column; gap:10px; }
+.toast { padding:12px 20px; border-radius:10px; color:white; font-size:0.88rem; font-weight:600; display:flex; align-items:center; gap:10px; box-shadow:0 4px 20px rgba(0,0,0,0.2); animation:toastIn 0.3s ease; max-width:300px; }
+@keyframes toastIn { from{opacity:0;transform:translateX(30px)} to{opacity:1;transform:translateX(0)} }
+.toast.success { background:var(--primary); }
+.toast.error { background:#e53e3e; }
+.toast.info { background:var(--accent); }
+
+/* ===== SCROLL TOP ===== */
+#scroll-top { position:fixed; bottom:80px; right:24px; width:46px; height:46px; border-radius:12px; background:var(--primary); color:white; border:none; cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:1rem; box-shadow:var(--shadow); opacity:0; transform:translateY(10px); transition:all var(--transition); z-index:50; }
+#scroll-top.visible { opacity:1; transform:translateY(0); }
+#scroll-top:hover { background:var(--primary-dark); transform:translateY(-2px); }
+
+/* Image Modal */
+#img-modal { position:fixed; inset:0; z-index:9000; background:rgba(0,0,0,0.92); display:none; align-items:center; justify-content:center; padding:20px; }
+#img-modal.open { display:flex; }
+#img-modal img { max-width:100%; max-height:90vh; border-radius:12px; }
+#img-modal-close { position:absolute; top:20px; right:20px; width:40px; height:40px; border-radius:10px; background:rgba(255,255,255,0.15); border:none; color:white; cursor:pointer; font-size:1.1rem; }
+
+/* Mobile menu */
+.mobile-menu { position:fixed; top:64px; inset-inline:0; z-index:99; background:var(--nav-bg); backdrop-filter:blur(18px); border-bottom:1px solid var(--card-border); padding:16px 20px; display:none; flex-direction:column; gap:6px; box-shadow:0 8px 32px rgba(0,0,0,0.1); }
+.mobile-menu.open { display:flex; }
+.mobile-menu a { padding:10px 16px; border-radius:10px; color:var(--text-muted); text-decoration:none; font-size:0.95rem; font-weight:500; transition:all var(--transition); }
+.mobile-menu a:hover { color:var(--primary); background:rgba(26,107,60,0.08); }
+
+/* ===== RESPONSIVE ===== */
+@media(max-width:900px){.feed-container{grid-template-columns:1fr}.feed-sidebar{display:grid;grid-template-columns:1fr 1fr;gap:20px}}
+@media(max-width:700px){.hero-inner{grid-template-columns:1fr;text-align:center}.hero-avatar-wrap{align-items:center}.action-buttons{justify-content:center}.info-grid{grid-template-columns:1fr}.nav-links{display:none}.hamburger{display:flex}.feed-sidebar{grid-template-columns:1fr}.hero-name{font-size:1.7rem}#admin-panel{width:100%}}
+@media(max-width:480px){.container{padding:0 14px}section{padding:32px 0}}
+</style>
+</head>
+<body>
+
+<!-- Loading Screen -->
+<div id="loading-screen">
+  <div class="loader-ring"></div>
+  <div class="loader-text" id="loading-text">Firebase সংযোগ হচ্ছে...</div>
+</div>
+
+<!-- Toast -->
+<div id="toast-container"></div>
+
+<!-- Image Modal -->
+<div id="img-modal" onclick="closeImgModal(event)">
+  <button id="img-modal-close" onclick="document.getElementById('img-modal').classList.remove('open')"><i class="fa fa-times"></i></button>
+  <img id="img-modal-img" src="" alt="">
+</div>
+
+<!-- Firebase Status Badge -->
+<div id="fb-status">
+  <div id="fb-dot" class="loading"></div>
+  <span id="fb-status-text">সংযোগ হচ্ছে...</span>
+</div>
+
+<!-- Navbar -->
+<nav id="navbar">
+  <a href="#" class="nav-brand" id="nav-brand-text">আমার ব্লগ</a>
+  <div class="nav-links">
+    <a href="#hero">পরিচিতি</a>
+    <a href="#qualifications">যোগ্যতা</a>
+    <a href="#workplace">কর্মক্ষেত্র</a>
+    <a href="#newsfeed">নিউজফিড</a>
+  </div>
+  <div class="nav-right">
+    <button class="theme-btn" onclick="toggleTheme()"><i class="fa fa-moon" id="theme-icon"></i></button>
+    <button class="hamburger" id="hamburger" onclick="toggleMobileMenu()"><span></span><span></span><span></span></button>
+  </div>
+</nav>
+
+<!-- Mobile Menu -->
+<div class="mobile-menu" id="mobile-menu">
+  <a href="#hero" onclick="closeMobileMenu()">পরিচিতি</a>
+  <a href="#qualifications" onclick="closeMobileMenu()">যোগ্যতা</a>
+  <a href="#workplace" onclick="closeMobileMenu()">কর্মক্ষেত্র</a>
+  <a href="#newsfeed" onclick="closeMobileMenu()">নিউজফিড</a>
+</div>
+
+<!-- HERO -->
+<section id="hero">
+  <div class="container">
+    <div class="hero-inner">
+      <div class="hero-avatar-wrap">
+        <img class="hero-avatar" id="profile-pic" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Crect width='200' height='200' fill='%231a6b3c'/%3E%3Ccircle cx='100' cy='80' r='40' fill='%23fff' opacity='.4'/%3E%3Cellipse cx='100' cy='160' rx='60' ry='40' fill='%23fff' opacity='.3'/%3E%3C/svg%3E" alt="প্রোফাইল">
+        <div class="action-buttons">
+          <a href="#" class="action-btn btn-primary" id="btn1" target="_blank"><i class="fa fa-chalkboard-teacher"></i><span id="btn1-label">My teaching record</span></a>
+          <a href="#" class="action-btn btn-accent" id="btn2" target="_blank"><i class="fa fa-book-open"></i><span id="btn2-label">Private Tutoring</span></a>
+        </div>
+      </div>
+      <div>
+        <h1 class="hero-name" id="site-name-display">মোহাম্মদ নাফিজ উদ্দিন</h1>
+        <p class="hero-tagline" id="hero-tagline-display">শিক্ষক | গবেষক | ব্লগার</p>
+        <div class="hero-about glass-card">
+          <p id="about-text-display">লোড হচ্ছে...</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- QUALIFICATIONS -->
+<section id="qualifications">
+  <div class="container">
+    <div class="info-grid">
+      <div class="glass-card edu-card">
+        <h2 class="section-title"><i class="fa fa-graduation-cap"></i> শিক্ষাগত যোগ্যতা</h2>
+        <div id="edu-list"><div style="color:var(--text-light)">লোড হচ্ছে...</div></div>
+      </div>
+      <div class="glass-card skills-card">
+        <h2 class="section-title"><i class="fa fa-star"></i> দক্ষতা</h2>
+        <div id="skills-list"><div style="color:var(--text-light)">লোড হচ্ছে...</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- WORKPLACE -->
+<section id="workplace">
+  <div class="container">
+    <div class="info-grid">
+      <div class="glass-card work-card">
+        <h2 class="section-title"><i class="fa fa-briefcase"></i> বর্তমান কর্মক্ষেত্র</h2>
+        <div id="workplace-display"><div style="color:var(--text-light)">লোড হচ্ছে...</div></div>
+      </div>
+      <div class="glass-card exp-card">
+        <h2 class="section-title"><i class="fa fa-history"></i> কাজের অভিজ্ঞতা</h2>
+        <div id="exp-list"><div style="color:var(--text-light)">লোড হচ্ছে...</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- NEWSFEED -->
+<section id="newsfeed">
+  <div class="container">
+    <h2 class="section-title"><i class="fa fa-newspaper"></i> নিউজফিড</h2>
+    <div class="feed-container">
+      <div class="feed-main">
+        <div class="feed-search-wrap">
+          <input type="text" class="feed-search" id="feed-search" placeholder="পোস্ট খুঁজুন..." oninput="searchFeed()">
+          <i class="fa fa-search feed-search-icon"></i>
+        </div>
+        <div class="feed-scroll" id="feed-scroll">
+          <div id="posts-container"></div>
+          <div id="no-posts" style="text-align:center;padding:40px;color:var(--text-light);display:none;">
+            <i class="fa fa-inbox" style="font-size:2rem;margin-bottom:10px;display:block;"></i>কোনো পোস্ট নেই
+          </div>
+        </div>
+      </div>
+      <div class="feed-sidebar">
+        <div class="glass-card social-card">
+          <div class="social-title"><i class="fa fa-share-alt"></i> সামাজিক যোগাযোগ</div>
+          <div class="social-links" id="social-links-display"></div>
+        </div>
+        <div class="glass-card counter-card">
+          <div class="social-title"><i class="fa fa-chart-bar"></i> পরিসংখ্যান</div>
+          <div class="counter-grid">
+            <div class="counter-item"><div class="counter-num" id="cnt-posts">0</div><div class="counter-label">পোস্ট</div></div>
+            <div class="counter-item"><div class="counter-num" id="cnt-skills">0</div><div class="counter-label">দক্ষতা</div></div>
+            <div class="counter-item"><div class="counter-num" id="cnt-exp">0</div><div class="counter-label">অভিজ্ঞতা</div></div>
+            <div class="counter-item"><div class="counter-num" id="cnt-edu">0</div><div class="counter-label">শিক্ষা</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <p>© <span id="footer-year"></span> <span id="footer-name">আমার ব্লগ</span>. সর্বস্বত্ব সংরক্ষিত।</p>
+  <p style="margin-top:8px;font-size:0.78rem;">ভালোবাসা দিয়ে তৈরি <i class="fa fa-heart" style="color:#e84393;"></i></p>
+  <button id="admin-trigger" onclick="openAdmin()">⚙ পরিচালনা</button>
+</footer>
+
+<button id="scroll-top" onclick="window.scrollTo({top:0,behavior:'smooth'})"><i class="fa fa-arrow-up"></i></button>
+
+<!-- ADMIN OVERLAY -->
+<div id="admin-overlay" onclick="overlayClick(event)">
+  <div id="admin-panel">
+    <div class="admin-header">
+      <span class="admin-title"><i class="fa fa-shield-alt"></i> অ্যাডমিন প্যানেল</span>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span id="admin-fb-badge" class="fb-badge ok"><i class="fa fa-circle" style="font-size:.5rem"></i> Firebase</span>
+        <button class="admin-close" onclick="closeAdmin()"><i class="fa fa-times"></i></button>
+      </div>
+    </div>
+
+    <!-- Login -->
+    <div id="admin-login">
+      <div class="admin-login-icon"><i class="fa fa-lock"></i></div>
+      <div class="admin-login-title">প্রশাসক লগইন</div>
+      <div class="admin-login-form">
+        <input type="password" id="admin-pass-input" placeholder="পাসওয়ার্ড লিখুন..." onkeydown="if(event.key==='Enter')adminLogin()">
+        <button class="admin-login-btn" onclick="adminLogin()"><i class="fa fa-sign-in-alt"></i> প্রবেশ করুন</button>
+      </div>
+    </div>
+
+    <!-- Content -->
+    <div id="admin-content" style="display:none;">
+      <div class="admin-tabs">
+        <button class="admin-tab active" onclick="switchTab('general')">সাধারণ</button>
+        <button class="admin-tab" onclick="switchTab('education')">শিক্ষা</button>
+        <button class="admin-tab" onclick="switchTab('workplace')">কর্মক্ষেত্র</button>
+        <button class="admin-tab" onclick="switchTab('experience')">অভিজ্ঞতা</button>
+        <button class="admin-tab" onclick="switchTab('skills')">দক্ষতা</button>
+        <button class="admin-tab" onclick="switchTab('posts')">পোস্ট</button>
+        <button class="admin-tab" onclick="switchTab('social')">সামাজিক</button>
+        <button class="admin-tab" onclick="switchTab('buttons')">বাটন</button>
+      </div>
+      <div class="admin-tab-content">
+
+        <!-- GENERAL -->
+        <div class="admin-section active" id="tab-general">
+          <div class="admin-field"><label class="admin-label">ওয়েবসাইটের নাম</label><input class="admin-input" id="a-sitename"></div>
+          <div class="admin-field"><label class="admin-label">ট্যাগলাইন</label><input class="admin-input" id="a-tagline"></div>
+          <div class="admin-field">
+            <label class="admin-label">প্রোফাইল ছবি আপলোড</label>
+            <input type="file" class="admin-input" id="a-profile-pic" accept="image/*" onchange="previewProfilePic()">
+            <img class="img-preview" id="a-profile-preview">
+            <div class="upload-progress" id="pic-upload-progress">
+              <i class="fa fa-spinner fa-spin"></i>
+              <div class="upload-bar-wrap"><div class="upload-bar" id="pic-upload-bar"></div></div>
+              <span id="pic-upload-pct">0%</span>
+            </div>
+          </div>
+          <div class="admin-field"><label class="admin-label">আমার সম্পর্কে</label><textarea class="admin-textarea" id="a-about"></textarea></div>
+          <button class="admin-btn admin-btn-primary" onclick="saveGeneral()"><i class="fa fa-save"></i> সংরক্ষণ করুন</button>
+          <hr class="admin-separator">
+          <button class="admin-btn admin-btn-danger" onclick="adminLogout()"><i class="fa fa-sign-out-alt"></i> লগআউট</button>
+        </div>
+
+        <!-- EDUCATION -->
+        <div class="admin-section" id="tab-education">
+          <div class="admin-field"><label class="admin-label">ডিগ্রি / পরীক্ষা</label><input class="admin-input" id="a-edu-degree" placeholder="যেমন: এসএসসি, বিএ"></div>
+          <div class="admin-field"><label class="admin-label">প্রতিষ্ঠান</label><input class="admin-input" id="a-edu-institute" placeholder="বিশ্ববিদ্যালয়/কলেজ"></div>
+          <div class="admin-field"><label class="admin-label">সাল / ফলাফল</label><input class="admin-input" id="a-edu-year" placeholder="যেমন: ২০১৮, GPA ৪.৮৫"></div>
+          <button class="admin-btn admin-btn-primary" onclick="addEdu()"><i class="fa fa-plus"></i> যোগ করুন</button>
+          <hr class="admin-separator">
+          <div id="a-edu-list"></div>
+        </div>
+
+        <!-- WORKPLACE -->
+        <div class="admin-section" id="tab-workplace">
+          <div class="admin-field"><label class="admin-label">প্রতিষ্ঠানের নাম</label><input class="admin-input" id="a-work-org"></div>
+          <div class="admin-field"><label class="admin-label">পদবী</label><input class="admin-input" id="a-work-pos"></div>
+          <div class="admin-field"><label class="admin-label">ঠিকানা</label><input class="admin-input" id="a-work-addr"></div>
+          <div class="admin-field"><label class="admin-label">যোগদানের তারিখ</label><input class="admin-input" id="a-work-date"></div>
+          <div class="admin-field"><label class="admin-label">বিবরণ</label><textarea class="admin-textarea" id="a-work-desc"></textarea></div>
+          <button class="admin-btn admin-btn-primary" onclick="saveWorkplace()"><i class="fa fa-save"></i> সংরক্ষণ করুন</button>
+        </div>
+
+        <!-- EXPERIENCE -->
+        <div class="admin-section" id="tab-experience">
+          <div class="admin-field"><label class="admin-label">প্রতিষ্ঠানের নাম</label><input class="admin-input" id="a-exp-org"></div>
+          <div class="admin-field"><label class="admin-label">ঠিকানা</label><input class="admin-input" id="a-exp-addr"></div>
+          <div class="admin-field"><label class="admin-label">পদবী</label><input class="admin-input" id="a-exp-pos"></div>
+          <div class="admin-field"><label class="admin-label">মেয়াদ</label><input class="admin-input" id="a-exp-years" placeholder="যেমন: ২০১৮ - ২০২২"></div>
+          <button class="admin-btn admin-btn-primary" onclick="addExp()"><i class="fa fa-plus"></i> যোগ করুন</button>
+          <hr class="admin-separator">
+          <div id="a-exp-list"></div>
+        </div>
+
+        <!-- SKILLS -->
+        <div class="admin-section" id="tab-skills">
+          <div class="admin-field"><label class="admin-label">দক্ষতার নাম</label><input class="admin-input" id="a-skill-name"></div>
+          <div class="admin-field"><label class="admin-label">অভিজ্ঞতার বছর</label><input class="admin-input" id="a-skill-years" type="number" min="1" max="50"></div>
+          <div class="admin-field"><label class="admin-label">দক্ষতা স্তর (%) ১০-১০০</label><input class="admin-input" id="a-skill-level" type="number" min="10" max="100"></div>
+          <button class="admin-btn admin-btn-primary" onclick="addSkill()"><i class="fa fa-plus"></i> যোগ করুন</button>
+          <hr class="admin-separator">
+          <div id="a-skill-list"></div>
+        </div>
+
+        <!-- POSTS -->
+        <div class="admin-section" id="tab-posts">
+          <div class="admin-field">
+            <label class="admin-label">পোস্টের ধরন</label>
+            <select class="admin-input" id="a-post-type" onchange="togglePostFields()">
+              <option value="text">টেক্সট / ব্লগ</option>
+              <option value="image">ছবি পোস্ট</option>
+              <option value="youtube">ইউটিউব ভিডিও</option>
+            </select>
+          </div>
+          <div class="admin-field"><label class="admin-label">বিষয়বস্তু / ক্যাপশন</label><textarea class="admin-textarea" id="a-post-text" placeholder="পোস্টের বিষয়বস্তু..."></textarea></div>
+          <div class="admin-field" id="a-img-field">
+            <label class="admin-label">ছবি আপলোড (Firebase Storage)</label>
+            <input type="file" class="admin-input" id="a-post-img" accept="image/*" onchange="previewPostImg()">
+            <img class="img-preview" id="a-post-img-preview">
+            <div class="upload-progress" id="post-upload-progress">
+              <i class="fa fa-spinner fa-spin"></i>
+              <div class="upload-bar-wrap"><div class="upload-bar" id="post-upload-bar"></div></div>
+              <span id="post-upload-pct">0%</span>
+            </div>
+          </div>
+          <div class="admin-field" id="a-yt-field" style="display:none;"><label class="admin-label">ইউটিউব লিঙ্ক</label><input class="admin-input" id="a-post-yt" placeholder="https://youtu.be/..."></div>
+          <button class="admin-btn admin-btn-primary" onclick="addPost()"><i class="fa fa-paper-plane"></i> পোস্ট করুন</button>
+          <hr class="admin-separator">
+          <div id="a-post-list"></div>
+        </div>
+
+        <!-- SOCIAL -->
+        <div class="admin-section" id="tab-social">
+          <div class="admin-field"><label class="admin-label"><i class="fab fa-facebook" style="color:#1877f2"></i> ফেসবুক</label><input class="admin-input" id="s-facebook" placeholder="https://facebook.com/..."></div>
+          <div class="admin-field"><label class="admin-label"><i class="fab fa-youtube" style="color:#ff0000"></i> ইউটিউব</label><input class="admin-input" id="s-youtube" placeholder="https://youtube.com/..."></div>
+          <div class="admin-field"><label class="admin-label"><i class="fab fa-instagram" style="color:#e4405f"></i> ইনস্টাগ্রাম</label><input class="admin-input" id="s-instagram" placeholder="https://instagram.com/..."></div>
+          <div class="admin-field"><label class="admin-label"><i class="fab fa-whatsapp" style="color:#25d366"></i> হোয়াটসঅ্যাপ</label><input class="admin-input" id="s-whatsapp" placeholder="+8801..."></div>
+          <div class="admin-field"><label class="admin-label"><i class="fa fa-video" style="color:#7b68ee"></i> আইএমও</label><input class="admin-input" id="s-imo" placeholder="+8801..."></div>
+          <div class="admin-field"><label class="admin-label"><i class="fa fa-phone" style="color:#00b09b"></i> যোগাযোগ নম্বর</label><input class="admin-input" id="s-phone" placeholder="+8801..."></div>
+          <button class="admin-btn admin-btn-primary" onclick="saveSocial()"><i class="fa fa-save"></i> সংরক্ষণ করুন</button>
+        </div>
+
+        <!-- BUTTONS -->
+        <div class="admin-section" id="tab-buttons">
+          <div class="admin-field"><label class="admin-label">বাটন ১ - লেবেল</label><input class="admin-input" id="a-btn1-label"></div>
+          <div class="admin-field"><label class="admin-label">বাটন ১ - লিঙ্ক</label><input class="admin-input" id="a-btn1-link" placeholder="https://..."></div>
+          <div class="admin-field"><label class="admin-label">বাটন ২ - লেবেল</label><input class="admin-input" id="a-btn2-label"></div>
+          <div class="admin-field"><label class="admin-label">বাটন ২ - লিঙ্ক</label><input class="admin-input" id="a-btn2-link" placeholder="https://..."></div>
+          <button class="admin-btn admin-btn-primary" onclick="saveButtons()"><i class="fa fa-save"></i> সংরক্ষণ করুন</button>
+        </div>
+
+      </div>
+    </div><!-- end admin-content -->
+  </div><!-- end admin-panel -->
+</div><!-- end admin-overlay -->
+
+<!-- ======================== JAVASCRIPT ======================== -->
+<script>
+// =============================================
+// FIREBASE CONFIG & INIT
+// =============================================
+const firebaseConfig = {
+  apiKey: "AIzaSyCuZdl1_7zTzz6w8NNEv5mWOdvMWTavPQc",
+  authDomain: "nafiz-973ba.firebaseapp.com",
+  databaseURL: "https://nafiz-973ba-default-rtdb.firebaseio.com",
+  projectId: "nafiz-973ba",
+  storageBucket: "nafiz-973ba.firebasestorage.app",
+  messagingSenderId: "747327923319",
+  appId: "1:747327923319:web:0c82021cb5891cd801d272",
+  measurementId: "G-691BRDPVZC"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+const storage = firebase.storage();
+
+// =============================================
+// LOCAL CACHE & DEFAULTS
+// =============================================
+const CACHE_KEY = 'nafiz_blog_cache';
+
+const DEFAULTS = {
+  siteName: 'মোহাম্মদ নাফিজ উদ্দিন',
+  tagline: 'শিক্ষক | গবেষক | ব্লগার',
+  about: 'আমি একজন নিবেদিতপ্রাণ শিক্ষক এবং গবেষক। শিক্ষার মাধ্যমে সমাজ পরিবর্তনই আমার লক্ষ্য। কুরআন শিক্ষা, প্রযুক্তি এবং মানবতার সেবায় নিজেকে উৎসর্গ করেছি।',
+  profilePic: null,
+  tagline: 'শিক্ষক | গবেষক | ব্লগার',
+  education: [
+    { degree: 'বিএ (অনার্স)', institute: 'ঢাকা বিশ্ববিদ্যালয়', year: '২০১৮, CGPA ৩.৮৫' },
+    { degree: 'এইচএসসি', institute: 'নটরডেম কলেজ', year: '২০১৪, GPA ৫.০০' },
+    { degree: 'এসএসসি', institute: 'মতিঝিল সরকারি বিদ্যালয়', year: '২০১২, GPA ৪.৯৪' }
+  ],
+  workplace: { org:'আল-আমিন মাদ্রাসা ও স্কুল', position:'সহকারী শিক্ষক', address:'মিরপুর-১০, ঢাকা', joinDate:'জানুয়ারি ২০২০', desc:'শিক্ষার্থীদের আরবি ও গণিত বিষয়ে পাঠদান করি।' },
+  experience: [
+    { org:'রহমানিয়া মাদ্রাসা', addr:'মোহাম্মদপুর, ঢাকা', pos:'কুরআন শিক্ষক', years:'২০১৬ - ২০১৯' },
+    { org:'ব্রাইট ফিউচার কোচিং', addr:'গুলশান, ঢাকা', pos:'গণিত শিক্ষক', years:'২০১৮ - ২০২০' }
+  ],
+  skills: [
+    { name:'কুরআন শিক্ষা', years:7, level:95 },
+    { name:'শিক্ষকতা', years:5, level:85 },
+    { name:'HTML & CSS', years:3, level:70 },
+    { name:'আরবি ভাষা', years:6, level:90 }
+  ],
+  social: { facebook:'', youtube:'', instagram:'', whatsapp:'', imo:'', phone:'' },
+  btn1Label:'My teaching record', btn1Link:'#',
+  btn2Label:'Private Tutoring', btn2Link:'#',
+  theme:'light'
+};
+
+// Live DATA object (kept in memory + cache)
+let DATA = {};
+let fbConnected = false;
+
+// =============================================
+// FIREBASE STATUS
+// =============================================
+function setFbStatus(state, text) {
+  const dot = document.getElementById('fb-dot');
+  const txt = document.getElementById('fb-status-text');
+  const badge = document.getElementById('admin-fb-badge');
+  dot.className = state === 'ok' ? 'connected' : state === 'err' ? 'error' : 'loading';
+  txt.textContent = text;
+  if (badge) {
+    badge.className = 'fb-badge ' + (state === 'ok' ? 'ok' : 'err');
+    badge.innerHTML = `<i class="fa fa-circle" style="font-size:.5rem"></i> Firebase ${state === 'ok' ? '✓' : '✗'}`;
+  }
+}
+
+// Check connection state
+db.ref('.info/connected').on('value', snap => {
+  fbConnected = snap.val() === true;
+  setFbStatus(fbConnected ? 'ok' : 'err', fbConnected ? 'Firebase সংযুক্ত ✓' : 'অফলাইন মোড');
+});
+
+// =============================================
+// LOCAL CACHE HELPERS
+// =============================================
+function saveCache(data) {
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify(data)); } catch(e){}
+}
+function loadCache() {
+  try { const r = localStorage.getItem(CACHE_KEY); return r ? JSON.parse(r) : null; } catch(e){ return null; }
+}
+function saveTheme(t) { try { localStorage.setItem('nafiz_theme', t); } catch(e){} }
+function loadTheme() { try { return localStorage.getItem('nafiz_theme') || 'light'; } catch(e){ return 'light'; } }
+
+// User-specific (likes) stored locally per browser
+function getUserLikes() { try { return JSON.parse(localStorage.getItem('nafiz_user_likes') || '{}'); } catch(e){ return {}; } }
+function setUserLike(id) { const ul = getUserLikes(); ul[id] = true; try { localStorage.setItem('nafiz_user_likes', JSON.stringify(ul)); } catch(e){} }
+
+// =============================================
+// FIREBASE READ — REALTIME LISTENERS
+// =============================================
+function initFirebaseListeners() {
+  // === GENERAL INFO ===
+  db.ref('site/general').on('value', snap => {
+    const val = snap.val() || {};
+    DATA.siteName = val.siteName || DEFAULTS.siteName;
+    DATA.tagline = val.tagline || DEFAULTS.tagline;
+    DATA.about = val.about || DEFAULTS.about;
+    DATA.profilePic = val.profilePic || null;
+    DATA.btn1Label = val.btn1Label || DEFAULTS.btn1Label;
+    DATA.btn1Link = val.btn1Link || DEFAULTS.btn1Link;
+    DATA.btn2Label = val.btn2Label || DEFAULTS.btn2Label;
+    DATA.btn2Link = val.btn2Link || DEFAULTS.btn2Link;
+    renderGeneral();
+  });
+
+  // === EDUCATION ===
+  db.ref('site/education').on('value', snap => {
+    const val = snap.val();
+    DATA.education = val ? Object.values(val) : DEFAULTS.education;
+    renderEducation(); renderAdminEdu(); renderCounters();
+  });
+
+  // === WORKPLACE ===
+  db.ref('site/workplace').on('value', snap => {
+    DATA.workplace = snap.val() || DEFAULTS.workplace;
+    renderWorkplace();
+    const w = DATA.workplace;
+    document.getElementById('a-work-org').value = w.org || '';
+    document.getElementById('a-work-pos').value = w.position || '';
+    document.getElementById('a-work-addr').value = w.address || '';
+    document.getElementById('a-work-date').value = w.joinDate || '';
+    document.getElementById('a-work-desc').value = w.desc || '';
+  });
+
+  // === EXPERIENCE ===
+  db.ref('site/experience').on('value', snap => {
+    const val = snap.val();
+    DATA.experience = val ? Object.values(val) : DEFAULTS.experience;
+    renderExperience(); renderAdminExp(); renderCounters();
+  });
+
+  // === SKILLS ===
+  db.ref('site/skills').on('value', snap => {
+    const val = snap.val();
+    DATA.skills = val ? Object.values(val) : DEFAULTS.skills;
+    renderSkills(); renderAdminSkills(); renderCounters();
+  });
+
+  // === SOCIAL ===
+  db.ref('site/social').on('value', snap => {
+    DATA.social = snap.val() || DEFAULTS.social;
+    renderSocial();
+    const s = DATA.social;
+    ['facebook','youtube','instagram','whatsapp','imo','phone'].forEach(k => {
+      const el = document.getElementById('s-'+k); if(el) el.value = s[k]||'';
+    });
+  });
+
+  // === POSTS (realtime feed) ===
+  db.ref('site/posts').on('value', snap => {
+    const val = snap.val();
+    DATA.posts = val ? Object.entries(val).map(([k,v]) => ({...v, id:k})) : [];
+    DATA.posts.sort((a,b) => (b.ts||0)-(a.ts||0)); // newest first
+    renderPosts(); renderAdminPosts(); renderCounters();
+  });
+
+  // === LIKES ===
+  db.ref('site/likes').on('value', snap => {
+    DATA.likes = snap.val() || {};
+    // Re-render like counts if posts visible
+    Object.keys(DATA.likes).forEach(id => {
+      const el = document.getElementById('like-count-'+id);
+      if(el) el.textContent = DATA.likes[id]||0;
+    });
+  });
+
+  // === COMMENTS ===
+  db.ref('site/comments').on('value', snap => {
+    DATA.comments = snap.val() || {};
+  });
+}
+
+// =============================================
+// FIREBASE WRITE HELPERS
+// =============================================
+async function fbSet(path, value) {
+  await db.ref(path).set(value);
+}
+async function fbUpdate(path, value) {
+  await db.ref(path).update(value);
+}
+async function fbPush(path, value) {
+  return db.ref(path).push(value);
+}
+async function fbRemove(path) {
+  await db.ref(path).remove();
+}
+
+// =============================================
+// THEME
+// =============================================
+function toggleTheme() {
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const next = isDark ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  document.getElementById('theme-icon').className = next === 'dark' ? 'fa fa-sun' : 'fa fa-moon';
+  saveTheme(next);
+}
+function applyTheme() {
+  const t = loadTheme();
+  document.documentElement.setAttribute('data-theme', t);
+  document.getElementById('theme-icon').className = t === 'dark' ? 'fa fa-sun' : 'fa fa-moon';
+}
+
+// =============================================
+// RENDER FUNCTIONS
+// =============================================
+function escHtml(str) {
+  if(!str) return '';
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function renderGeneral() {
+  document.title = DATA.siteName || DEFAULTS.siteName;
+  document.getElementById('nav-brand-text').textContent = DATA.siteName || DEFAULTS.siteName;
+  document.getElementById('site-name-display').textContent = DATA.siteName || DEFAULTS.siteName;
+  document.getElementById('hero-tagline-display').textContent = DATA.tagline || DEFAULTS.tagline;
+  document.getElementById('about-text-display').textContent = DATA.about || DEFAULTS.about;
+  document.getElementById('footer-name').textContent = DATA.siteName || DEFAULTS.siteName;
+  document.getElementById('btn1-label').textContent = DATA.btn1Label || DEFAULTS.btn1Label;
+  document.getElementById('btn1').href = DATA.btn1Link || '#';
+  document.getElementById('btn2-label').textContent = DATA.btn2Label || DEFAULTS.btn2Label;
+  document.getElementById('btn2').href = DATA.btn2Link || '#';
+  if(DATA.profilePic) document.getElementById('profile-pic').src = DATA.profilePic;
+  // Populate admin fields
+  const fields = { 'a-sitename':'siteName','a-tagline':'tagline','a-about':'about','a-btn1-label':'btn1Label','a-btn1-link':'btn1Link','a-btn2-label':'btn2Label','a-btn2-link':'btn2Link' };
+  Object.entries(fields).forEach(([id, key]) => { const el = document.getElementById(id); if(el) el.value = DATA[key]||''; });
+}
+
+function renderEducation() {
+  const list = document.getElementById('edu-list');
+  if(!list) return;
+  if(!DATA.education || !DATA.education.length) { list.innerHTML = '<p style="color:var(--text-light)">কোনো শিক্ষাগত যোগ্যতা নেই।</p>'; return; }
+  list.innerHTML = DATA.education.map(e => `
+    <div class="edu-item">
+      <div class="edu-degree">${escHtml(e.degree)}</div>
+      <div class="edu-institute"><i class="fa fa-university" style="margin-right:5px;color:var(--primary)"></i>${escHtml(e.institute)}</div>
+      <div class="edu-year"><i class="fa fa-calendar" style="margin-right:5px;"></i>${escHtml(e.year)}</div>
+    </div>`).join('');
+}
+
+function renderWorkplace() {
+  const w = DATA.workplace; const el = document.getElementById('workplace-display');
+  if(!el) return;
+  if(!w || !w.org) { el.innerHTML = '<p style="color:var(--text-light)">কর্মক্ষেত্র তথ্য নেই।</p>'; return; }
+  el.innerHTML = `
+    <div class="work-header">
+      <div class="work-icon"><i class="fa fa-building"></i></div>
+      <div><div class="work-title">${escHtml(w.org)}</div><div class="work-position">${escHtml(w.position)}</div></div>
+    </div>
+    <div class="work-detail"><i class="fa fa-map-marker-alt"></i>${escHtml(w.address)}</div>
+    <div class="work-detail"><i class="fa fa-calendar-check"></i>যোগদান: ${escHtml(w.joinDate)}</div>
+    <div class="work-detail" style="align-items:flex-start"><i class="fa fa-info-circle" style="margin-top:3px"></i><span>${escHtml(w.desc)}</span></div>`;
+}
+
+function renderExperience() {
+  const list = document.getElementById('exp-list');
+  if(!list) return;
+  if(!DATA.experience || !DATA.experience.length) { list.innerHTML = '<p style="color:var(--text-light)">কোনো অভিজ্ঞতা নেই।</p>'; return; }
+  list.innerHTML = DATA.experience.map(e => `
+    <div class="exp-item">
+      <div class="exp-dot">${(e.org||'?').charAt(0)}</div>
+      <div><div class="exp-org">${escHtml(e.org)}</div><div class="exp-pos">${escHtml(e.pos)}</div>
+      <div class="exp-info"><i class="fa fa-map-marker-alt"></i> ${escHtml(e.addr)} &nbsp;|&nbsp; <i class="fa fa-clock"></i> ${escHtml(e.years)}</div></div>
+    </div>`).join('');
+}
+
+function renderSkills() {
+  const list = document.getElementById('skills-list');
+  if(!list) return;
+  if(!DATA.skills || !DATA.skills.length) { list.innerHTML = '<p style="color:var(--text-light)">কোনো দক্ষতা নেই।</p>'; return; }
+  list.innerHTML = DATA.skills.map(s => `
+    <div class="skill-item">
+      <div class="skill-header"><span class="skill-name">${escHtml(s.name)}</span><span class="skill-year">${s.years} বছর</span></div>
+      <div class="skill-bar"><div class="skill-fill" data-level="${s.level}" style="width:0%"></div></div>
+    </div>`).join('');
+  setTimeout(() => { document.querySelectorAll('.skill-fill').forEach(el => { el.style.width = el.getAttribute('data-level')+'%'; }); }, 200);
+}
+
+function renderSocial() {
+  const s = DATA.social || {};
+  const links = [];
+  if(s.facebook) links.push({ icon:'fab fa-facebook', label:'ফেসবুক', href:s.facebook, color:'#1877f2' });
+  if(s.youtube) links.push({ icon:'fab fa-youtube', label:'ইউটিউব', href:s.youtube, color:'#ff0000' });
+  if(s.instagram) links.push({ icon:'fab fa-instagram', label:'ইনস্টাগ্রাম', href:s.instagram, color:'#e4405f' });
+  if(s.whatsapp) links.push({ icon:'fab fa-whatsapp', label:'হোয়াটসঅ্যাপ', href:'https://wa.me/'+s.whatsapp.replace(/\D/g,''), color:'#25d366' });
+  if(s.imo) links.push({ icon:'fa fa-video', label:'আইএমও: '+s.imo, href:'#', color:'#7b68ee' });
+  if(s.phone) links.push({ icon:'fa fa-phone', label:s.phone, href:'tel:'+s.phone, color:'#00b09b' });
+  const el = document.getElementById('social-links-display');
+  if(!el) return;
+  el.innerHTML = links.length ? links.map(l => `<a href="${escHtml(l.href)}" class="social-link" target="_blank"><i class="${l.icon}" style="color:${l.color}"></i>${l.label}</a>`).join('') : '<p style="color:var(--text-light);font-size:.85rem">সামাজিক মাধ্যম তথ্য নেই।</p>';
+}
+
+function renderCounters() {
+  animateCounter('cnt-posts', (DATA.posts||[]).length);
+  animateCounter('cnt-skills', (DATA.skills||[]).length);
+  animateCounter('cnt-exp', (DATA.experience||[]).length);
+  animateCounter('cnt-edu', (DATA.education||[]).length);
+}
+function animateCounter(id, target) {
+  const el = document.getElementById(id); if(!el) return;
+  let cur=0; const step=Math.max(1,Math.ceil(target/30));
+  const t = setInterval(()=>{ cur=Math.min(cur+step,target); el.textContent=cur; if(cur>=target)clearInterval(t); },40);
+}
+
+// =============================================
+// POSTS
+// =============================================
+function getYTId(url) {
+  const m = url.match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([a-zA-Z0-9_-]{11})/);
+  return m ? m[1] : null;
+}
+
+function renderPosts(filter='') {
+  const container = document.getElementById('posts-container');
+  const noEl = document.getElementById('no-posts');
+  let posts = [...(DATA.posts||[])];
+  if(filter) posts = posts.filter(p=>(p.text||'').toLowerCase().includes(filter.toLowerCase()));
+  if(!posts.length) { container.innerHTML=''; noEl.style.display='block'; return; }
+  noEl.style.display='none';
+  container.innerHTML = posts.map(p=>buildPostHTML(p)).join('');
+}
+
+function buildPostHTML(post) {
+  const likes = (DATA.likes||{})[post.id]||0;
+  const comments = (DATA.comments||{})[post.id]||{};
+  const commentArr = typeof comments === 'object' && !Array.isArray(comments) ? Object.values(comments) : (Array.isArray(comments)?comments:[]);
+  const userLikes = getUserLikes();
+  const isLiked = !!userLikes[post.id];
+  let mediaHTML = '';
+  if(post.type==='image' && post.imgUrl) {
+    mediaHTML = `<img class="post-img" src="${escHtml(post.imgUrl)}" alt="পোস্ট ছবি" onclick="openImgModal('${escHtml(post.imgUrl)}')">`;
+  } else if(post.type==='youtube' && post.ytUrl) {
+    const ytId = getYTId(post.ytUrl);
+    if(ytId) mediaHTML = `<div class="yt-thumb-wrap" onclick="window.open('https://youtu.be/${ytId}','_blank')"><img class="yt-thumb" src="https://img.youtube.com/vi/${ytId}/hqdefault.jpg" alt="YouTube"><div class="yt-play-btn"><i class="fab fa-youtube"></i></div></div>`;
+  }
+  const commentsHTML = commentArr.map(c=>`<div class="comment-item"><div class="comment-name">${escHtml(c.name)}</div><div class="comment-text">${escHtml(c.text)}</div></div>`).join('');
+  return `
+    <div class="post-card" id="post-${post.id}">
+      <div class="post-header">
+        <div class="post-avatar"><i class="fa fa-user"></i></div>
+        <div class="post-meta">
+          <div class="post-author">${escHtml(DATA.siteName||'')}</div>
+          <div class="post-date"><i class="fa fa-clock"></i> ${escHtml(post.date)}</div>
+        </div>
+      </div>
+      <div class="post-body">
+        ${post.text ? `<div class="post-text">${escHtml(post.text)}</div>` : ''}
+        ${mediaHTML}
+      </div>
+      <div class="post-actions">
+        <button class="post-action-btn ${isLiked?'liked':''}" onclick="likePost('${post.id}')">
+          <i class="${isLiked?'fa':'far'} fa-heart"></i> <span id="like-count-${post.id}">${likes}</span> পছন্দ
+        </button>
+        <button class="post-action-btn" onclick="toggleComments('${post.id}')">
+          <i class="far fa-comment"></i> ${commentArr.length} মন্তব্য
+        </button>
+      </div>
+      <div class="comment-section" id="cs-${post.id}">
+        <div class="comment-inputs">
+          <input type="text" placeholder="আপনার নাম *" id="cn-${post.id}">
+          <input type="email" placeholder="ইমেইল (ঐচ্ছিক)" id="ce-${post.id}">
+          <textarea placeholder="মন্তব্য লিখুন..." rows="2" id="ct-${post.id}"></textarea>
+        </div>
+        <button class="comment-submit-btn" onclick="submitComment('${post.id}')"><i class="fa fa-paper-plane"></i> পাঠান</button>
+        <div id="comments-list-${post.id}" style="margin-top:12px;">${commentsHTML}</div>
+      </div>
+    </div>`;
+}
+
+function likePost(id) {
+  const userLikes = getUserLikes();
+  if(userLikes[id]) { showToast('আপনি আগেই পছন্দ করেছেন!','info'); return; }
+  setUserLike(id);
+  db.ref('site/likes/'+id).transaction(cur => (cur||0)+1);
+  const btn = document.querySelector(`#post-${id} .post-action-btn`);
+  if(btn) { btn.classList.add('liked'); btn.querySelector('i').className='fa fa-heart'; }
+  showToast('পছন্দ করেছেন! ❤️','success');
+}
+
+function toggleComments(id) {
+  const cs = document.getElementById('cs-'+id);
+  if(cs) cs.classList.toggle('open');
+}
+
+async function submitComment(id) {
+  const name = document.getElementById('cn-'+id)?.value.trim();
+  const text = document.getElementById('ct-'+id)?.value.trim();
+  if(!name) { showToast('নাম প্রয়োজন!','error'); return; }
+  if(!text) { showToast('মন্তব্য লিখুন!','error'); return; }
+  try {
+    await fbPush('site/comments/'+id, { name, text, time: new Date().toLocaleString('bn-BD') });
+    // Optimistic UI update
+    const list = document.getElementById('comments-list-'+id);
+    if(list) {
+      const div = document.createElement('div');
+      div.className='comment-item';
+      div.innerHTML=`<div class="comment-name">${escHtml(name)}</div><div class="comment-text">${escHtml(text)}</div>`;
+      list.appendChild(div);
+    }
+    document.getElementById('cn-'+id).value='';
+    document.getElementById('ct-'+id).value='';
+    showToast('মন্তব্য প্রকাশিত!','success');
+  } catch(e) { showToast('মন্তব্য পাঠানো ব্যর্থ হয়েছে!','error'); }
+}
+
+function searchFeed() {
+  renderPosts(document.getElementById('feed-search').value);
+}
+
+// =============================================
+// IMAGE MODAL
+// =============================================
+function openImgModal(src) {
+  document.getElementById('img-modal-img').src = src;
+  document.getElementById('img-modal').classList.add('open');
+}
+function closeImgModal(e) {
+  if(e.target===document.getElementById('img-modal')) document.getElementById('img-modal').classList.remove('open');
+}
+
+// =============================================
+// ADMIN PANEL
+// =============================================
+const ADMIN_PASS = 'N@fiz123';
+let adminLoggedIn = false;
+
+function openAdmin() {
+  document.getElementById('admin-overlay').classList.add('open');
+  if(adminLoggedIn) showAdminContent();
+}
+function closeAdmin() { document.getElementById('admin-overlay').classList.remove('open'); }
+function overlayClick(e) { if(e.target===document.getElementById('admin-overlay')) closeAdmin(); }
+
+function adminLogin() {
+  const pass = document.getElementById('admin-pass-input').value;
+  if(pass===ADMIN_PASS) {
+    adminLoggedIn=true;
+    showAdminContent();
+    showToast('লগইন সফল!','success');
+  } else {
+    showToast('পাসওয়ার্ড ভুল!','error');
+    document.getElementById('admin-pass-input').style.borderColor='#e53e3e';
+    setTimeout(()=>{document.getElementById('admin-pass-input').style.borderColor='';},2000);
+  }
+}
+function adminLogout() {
+  adminLoggedIn=false;
+  document.getElementById('admin-content').style.display='none';
+  document.getElementById('admin-login').style.display='flex';
+  document.getElementById('admin-pass-input').value='';
+  showToast('লগআউট হয়েছে।','info');
+}
+function showAdminContent() {
+  document.getElementById('admin-login').style.display='none';
+  document.getElementById('admin-content').style.display='flex';
+}
+function switchTab(tab) {
+  const tabs=['general','education','workplace','experience','skills','posts','social','buttons'];
+  document.querySelectorAll('.admin-tab').forEach((t,i)=>t.classList.toggle('active',tabs[i]===tab));
+  document.querySelectorAll('.admin-section').forEach(s=>s.classList.remove('active'));
+  const el=document.getElementById('tab-'+tab); if(el) el.classList.add('active');
+}
+
+// =============================================
+// ADMIN — GENERAL SAVE
+// =============================================
+async function saveGeneral() {
+  const data = {
+    siteName: document.getElementById('a-sitename').value.trim() || DATA.siteName,
+    tagline: document.getElementById('a-tagline').value.trim() || DATA.tagline,
+    about: document.getElementById('a-about').value.trim() || DATA.about,
+    profilePic: DATA.profilePic || null,
+    btn1Label: DATA.btn1Label, btn1Link: DATA.btn1Link,
+    btn2Label: DATA.btn2Label, btn2Link: DATA.btn2Link
+  };
+  try { await fbSet('site/general', data); showToast('সাধারণ তথ্য সংরক্ষিত!','success'); }
+  catch(e) { showToast('সংরক্ষণ ব্যর্থ!','error'); }
+}
+
+// Profile pic — upload to Firebase Storage
+function previewProfilePic() {
+  const file = document.getElementById('a-profile-pic').files[0];
+  if(!file) return;
+  const prev = document.getElementById('a-profile-preview');
+  const reader = new FileReader();
+  reader.onload = e => { prev.src=e.target.result; prev.style.display='block'; };
+  reader.readAsDataURL(file);
+  // Upload
+  const bar=document.getElementById('pic-upload-bar');
+  const pct=document.getElementById('pic-upload-pct');
+  const prog=document.getElementById('pic-upload-progress');
+  prog.classList.add('show');
+  const ref = storage.ref('profile/'+Date.now()+'_'+file.name);
+  const task = ref.put(file);
+  task.on('state_changed',
+    snap => { const p=Math.round(snap.bytesTransferred/snap.totalBytes*100); bar.style.width=p+'%'; pct.textContent=p+'%'; },
+    err => { prog.classList.remove('show'); showToast('ছবি আপলোড ব্যর্থ! Storage rules চেক করুন।','error'); },
+    async () => {
+      const url = await task.snapshot.ref.getDownloadURL();
+      DATA.profilePic = url;
+      document.getElementById('profile-pic').src = url;
+      prog.classList.remove('show');
+      // Save to DB
+      await db.ref('site/general/profilePic').set(url);
+      showToast('প্রোফাইল ছবি আপলোড হয়েছে!','success');
+    }
+  );
+}
+
+// =============================================
+// ADMIN — EDUCATION
+// =============================================
+async function addEdu() {
+  const degree=document.getElementById('a-edu-degree').value.trim();
+  const institute=document.getElementById('a-edu-institute').value.trim();
+  const year=document.getElementById('a-edu-year').value.trim();
+  if(!degree||!institute){showToast('ডিগ্রি ও প্রতিষ্ঠান আবশ্যক!','error');return;}
+  try {
+    await fbPush('site/education',{degree,institute,year});
+    ['a-edu-degree','a-edu-institute','a-edu-year'].forEach(id=>{document.getElementById(id).value='';});
+    showToast('শিক্ষাগত যোগ্যতা যোগ হয়েছে!','success');
+  } catch(e){showToast('যোগ করা ব্যর্থ!','error');}
+}
+async function deleteEdu(fbKey) {
+  if(!confirm('এই এন্ট্রি মুছবেন?')) return;
+  try { await fbRemove('site/education/'+fbKey); showToast('মুছে ফেলা হয়েছে।','info'); }
+  catch(e){showToast('মুছতে ব্যর্থ!','error');}
+}
+function renderAdminEdu() {
+  const list=document.getElementById('a-edu-list'); if(!list) return;
+  // Need keys — re-read from Firebase for keys
+  db.ref('site/education').once('value', snap => {
+    const val = snap.val();
+    if(!val) { list.innerHTML='<p style="color:var(--text-light);font-size:.85rem">কোনো তথ্য নেই।</p>'; return; }
+    list.innerHTML = Object.entries(val).map(([k,e])=>`
+      <div class="admin-item-row">
+        <div class="admin-item-content">
+          <div class="admin-item-title">${escHtml(e.degree)}</div>
+          <div class="admin-item-sub">${escHtml(e.institute)} · ${escHtml(e.year)}</div>
+        </div>
+        <button class="admin-btn admin-btn-danger admin-btn-sm" onclick="deleteEdu('${k}')"><i class="fa fa-trash"></i></button>
+      </div>`).join('');
+  });
+}
+
+// =============================================
+// ADMIN — WORKPLACE
+// =============================================
+async function saveWorkplace() {
+  const data={
+    org:document.getElementById('a-work-org').value.trim(),
+    position:document.getElementById('a-work-pos').value.trim(),
+    address:document.getElementById('a-work-addr').value.trim(),
+    joinDate:document.getElementById('a-work-date').value.trim(),
+    desc:document.getElementById('a-work-desc').value.trim()
+  };
+  try{await fbSet('site/workplace',data);showToast('কর্মক্ষেত্র সংরক্ষিত!','success');}
+  catch(e){showToast('সংরক্ষণ ব্যর্থ!','error');}
+}
+
+// =============================================
+// ADMIN — EXPERIENCE
+// =============================================
+async function addExp() {
+  const org=document.getElementById('a-exp-org').value.trim();
+  const addr=document.getElementById('a-exp-addr').value.trim();
+  const pos=document.getElementById('a-exp-pos').value.trim();
+  const years=document.getElementById('a-exp-years').value.trim();
+  if(!org||!pos){showToast('প্রতিষ্ঠান ও পদবী আবশ্যক!','error');return;}
+  try{
+    await fbPush('site/experience',{org,addr,pos,years});
+    ['a-exp-org','a-exp-addr','a-exp-pos','a-exp-years'].forEach(id=>{document.getElementById(id).value='';});
+    showToast('অভিজ্ঞতা যোগ হয়েছে!','success');
+  }catch(e){showToast('যোগ করা ব্যর্থ!','error');}
+}
+async function deleteExp(fbKey) {
+  if(!confirm('এই এন্ট্রি মুছবেন?')) return;
+  try{await fbRemove('site/experience/'+fbKey);showToast('মুছে ফেলা হয়েছে।','info');}
+  catch(e){showToast('মুছতে ব্যর্থ!','error');}
+}
+function renderAdminExp() {
+  const list=document.getElementById('a-exp-list'); if(!list) return;
+  db.ref('site/experience').once('value',snap=>{
+    const val=snap.val();
+    if(!val){list.innerHTML='<p style="color:var(--text-light);font-size:.85rem">কোনো তথ্য নেই।</p>';return;}
+    list.innerHTML=Object.entries(val).map(([k,e])=>`
+      <div class="admin-item-row">
+        <div class="admin-item-content">
+          <div class="admin-item-title">${escHtml(e.org)}</div>
+          <div class="admin-item-sub">${escHtml(e.pos)} · ${escHtml(e.years)}</div>
+        </div>
+        <button class="admin-btn admin-btn-danger admin-btn-sm" onclick="deleteExp('${k}')"><i class="fa fa-trash"></i></button>
+      </div>`).join('');
+  });
+}
+
+// =============================================
+// ADMIN — SKILLS
+// =============================================
+async function addSkill() {
+  const name=document.getElementById('a-skill-name').value.trim();
+  const years=parseInt(document.getElementById('a-skill-years').value)||1;
+  const level=Math.min(100,Math.max(10,parseInt(document.getElementById('a-skill-level').value)||70));
+  if(!name){showToast('দক্ষতার নাম আবশ্যক!','error');return;}
+  try{
+    await fbPush('site/skills',{name,years,level});
+    ['a-skill-name','a-skill-years','a-skill-level'].forEach(id=>{document.getElementById(id).value='';});
+    showToast('দক্ষতা যোগ হয়েছে!','success');
+  }catch(e){showToast('যোগ করা ব্যর্থ!','error');}
+}
+async function deleteSkill(fbKey) {
+  if(!confirm('এই দক্ষতা মুছবেন?')) return;
+  try{await fbRemove('site/skills/'+fbKey);showToast('মুছে ফেলা হয়েছে।','info');}
+  catch(e){showToast('মুছতে ব্যর্থ!','error');}
+}
+function renderAdminSkills() {
+  const list=document.getElementById('a-skill-list'); if(!list) return;
+  db.ref('site/skills').once('value',snap=>{
+    const val=snap.val();
+    if(!val){list.innerHTML='<p style="color:var(--text-light);font-size:.85rem">কোনো তথ্য নেই।</p>';return;}
+    list.innerHTML=Object.entries(val).map(([k,s])=>`
+      <div class="admin-item-row">
+        <div class="admin-item-content">
+          <div class="admin-item-title">${escHtml(s.name)}</div>
+          <div class="admin-item-sub">${s.years} বছর · ${s.level}%</div>
+        </div>
+        <button class="admin-btn admin-btn-danger admin-btn-sm" onclick="deleteSkill('${k}')"><i class="fa fa-trash"></i></button>
+      </div>`).join('');
+  });
+}
+
+// =============================================
+// ADMIN — POSTS
+// =============================================
+function togglePostFields() {
+  const type=document.getElementById('a-post-type').value;
+  document.getElementById('a-img-field').style.display=type==='image'?'block':'none';
+  document.getElementById('a-yt-field').style.display=type==='youtube'?'block':'none';
+}
+function previewPostImg() {
+  const file=document.getElementById('a-post-img').files[0]; if(!file) return;
+  const r=new FileReader();
+  r.onload=e=>{const p=document.getElementById('a-post-img-preview');p.src=e.target.result;p.style.display='block';};
+  r.readAsDataURL(file);
+}
+
+async function addPost() {
+  const type=document.getElementById('a-post-type').value;
+  const text=document.getElementById('a-post-text').value.trim();
+  const ytUrl=document.getElementById('a-post-yt')?.value.trim();
+  if(!text&&type==='text'){showToast('পোস্টের বিষয়বস্তু লিখুন!','error');return;}
+  const postBase={
+    type,text,
+    date:new Date().toLocaleString('bn-BD',{dateStyle:'medium',timeStyle:'short'}),
+    ts:Date.now()
+  };
+
+  if(type==='image') {
+    const file=document.getElementById('a-post-img').files[0];
+    if(!file){showToast('ছবি নির্বাচন করুন!','error');return;}
+    // Upload to Storage
+    const bar=document.getElementById('post-upload-bar');
+    const pct=document.getElementById('post-upload-pct');
+    const prog=document.getElementById('post-upload-progress');
+    prog.classList.add('show');
+    const ref=storage.ref('posts/'+Date.now()+'_'+file.name);
+    const task=ref.put(file);
+    task.on('state_changed',
+      snap=>{const p=Math.round(snap.bytesTransferred/snap.totalBytes*100);bar.style.width=p+'%';pct.textContent=p+'%';},
+      err=>{prog.classList.remove('show');showToast('ছবি আপলোড ব্যর্থ! Storage rules চেক করুন।','error');},
+      async ()=>{
+        const imgUrl=await task.snapshot.ref.getDownloadURL();
+        prog.classList.remove('show');
+        try{
+          await fbPush('site/posts',{...postBase,imgUrl});
+          document.getElementById('a-post-text').value='';
+          document.getElementById('a-post-img').value='';
+          document.getElementById('a-post-img-preview').style.display='none';
+          showToast('পোস্ট প্রকাশিত!','success');
+        }catch(e){showToast('পোস্ট সংরক্ষণ ব্যর্থ!','error');}
+      }
+    );
+    return;
+  }
+
+  if(type==='youtube') {
+    if(!ytUrl){showToast('ইউটিউব লিঙ্ক দিন!','error');return;}
+    try{
+      await fbPush('site/posts',{...postBase,ytUrl});
+      document.getElementById('a-post-text').value='';
+      document.getElementById('a-post-yt').value='';
+      showToast('পোস্ট প্রকাশিত!','success');
+    }catch(e){showToast('পোস্ট সংরক্ষণ ব্যর্থ!','error');}
+    return;
+  }
+
+  // Text post
+  try{
+    await fbPush('site/posts',postBase);
+    document.getElementById('a-post-text').value='';
+    showToast('পোস্ট প্রকাশিত!','success');
+  }catch(e){showToast('পোস্ট সংরক্ষণ ব্যর্থ!','error');}
+}
+
+async function deletePost(fbKey) {
+  if(!confirm('এই পোস্ট মুছবেন?')) return;
+  try{
+    await fbRemove('site/posts/'+fbKey);
+    await fbRemove('site/likes/'+fbKey);
+    await fbRemove('site/comments/'+fbKey);
+    showToast('পোস্ট মুছে ফেলা হয়েছে।','info');
+  }catch(e){showToast('মুছতে ব্যর্থ!','error');}
+}
+
+function renderAdminPosts() {
+  const list=document.getElementById('a-post-list'); if(!list) return;
+  db.ref('site/posts').orderByChild('ts').once('value',snap=>{
+    const val=snap.val();
+    if(!val){list.innerHTML='<p style="color:var(--text-light);font-size:.85rem">কোনো পোস্ট নেই।</p>';return;}
+    const entries=Object.entries(val).reverse();
+    list.innerHTML=entries.map(([k,p])=>`
+      <div class="admin-item-row">
+        <div class="admin-item-content">
+          <div class="admin-item-title">${escHtml(p.text?p.text.substring(0,40)+'...':'['+p.type+']')}</div>
+          <div class="admin-item-sub">${escHtml(p.date)}</div>
+        </div>
+        <button class="admin-btn admin-btn-danger admin-btn-sm" onclick="deletePost('${k}')"><i class="fa fa-trash"></i></button>
+      </div>`).join('');
+  });
+}
+
+// =============================================
+// ADMIN — SOCIAL
+// =============================================
+async function saveSocial() {
+  const data={
+    facebook:document.getElementById('s-facebook').value.trim(),
+    youtube:document.getElementById('s-youtube').value.trim(),
+    instagram:document.getElementById('s-instagram').value.trim(),
+    whatsapp:document.getElementById('s-whatsapp').value.trim(),
+    imo:document.getElementById('s-imo').value.trim(),
+    phone:document.getElementById('s-phone').value.trim()
+  };
+  try{await fbSet('site/social',data);showToast('সামাজিক লিঙ্ক সংরক্ষিত!','success');}
+  catch(e){showToast('সংরক্ষণ ব্যর্থ!','error');}
+}
+
+// =============================================
+// ADMIN — BUTTONS
+// =============================================
+async function saveButtons() {
+  const data={
+    btn1Label:document.getElementById('a-btn1-label').value.trim()||DATA.btn1Label,
+    btn1Link:document.getElementById('a-btn1-link').value.trim()||DATA.btn1Link,
+    btn2Label:document.getElementById('a-btn2-label').value.trim()||DATA.btn2Label,
+    btn2Link:document.getElementById('a-btn2-link').value.trim()||DATA.btn2Link,
+    siteName:DATA.siteName,tagline:DATA.tagline,about:DATA.about,profilePic:DATA.profilePic||null
+  };
+  try{await fbUpdate('site/general',data);showToast('বাটন তথ্য সংরক্ষিত!','success');}
+  catch(e){showToast('সংরক্ষণ ব্যর্থ!','error');}
+}
+
+// =============================================
+// TOAST
+// =============================================
+function showToast(msg, type='success') {
+  const container=document.getElementById('toast-container');
+  const toast=document.createElement('div');
+  toast.className=`toast ${type}`;
+  const icons={success:'fa-check-circle',error:'fa-times-circle',info:'fa-info-circle'};
+  toast.innerHTML=`<i class="fa ${icons[type]||'fa-info-circle'}"></i> ${msg}`;
+  container.appendChild(toast);
+  setTimeout(()=>{toast.style.opacity='0';toast.style.transform='translateX(30px)';toast.style.transition='all 0.3s';setTimeout(()=>toast.remove(),300);},3000);
+}
+
+// =============================================
+// SCROLL, MOBILE MENU, SKILLS
+// =============================================
+window.addEventListener('scroll',()=>{
+  const btn=document.getElementById('scroll-top');
+  if(window.scrollY>400) btn.classList.add('visible'); else btn.classList.remove('visible');
+});
+function toggleMobileMenu(){document.getElementById('mobile-menu').classList.toggle('open');}
+function closeMobileMenu(){document.getElementById('mobile-menu').classList.remove('open');}
+function observeSkills(){
+  const observer=new IntersectionObserver(entries=>{
+    entries.forEach(entry=>{
+      if(entry.isIntersecting) document.querySelectorAll('.skill-fill').forEach(el=>{el.style.width=el.getAttribute('data-level')+'%';});
+    });
+  },{threshold:0.3});
+  const s=document.getElementById('qualifications'); if(s) observer.observe(s);
+}
+
+// =============================================
+// INIT
+// =============================================
+window.addEventListener('DOMContentLoaded',()=>{
+  applyTheme();
+  document.getElementById('footer-year').textContent=new Date().getFullYear();
+  // Try loading cache first for instant render
+  const cache=loadCache();
+  if(cache){DATA=cache; renderGeneral(); renderEducation(); renderWorkplace(); renderExperience(); renderSkills(); renderSocial(); renderCounters();}
+  // Init Firebase realtime listeners
+  initFirebaseListeners();
+  observeSkills();
+  // Hide loading screen after short delay
+  setTimeout(()=>{ document.getElementById('loading-screen').classList.add('hidden'); },1400);
+});
+</script>
+</body>
+</html>
